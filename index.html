@@ -5103,6 +5103,7 @@ function confirmCloseCurrentRound(){
     isAnonymous:currentRound.isAnonymous!==false,
     empCount:currentRound.empCount,completedCount:currentRound.completedCount,
     closedAt:Date.now(),
+    rules:currentRound.rules||null,
     selfSc:{},othSc:{},rsnNotes:{}
   });
   currentRound.closed=true;
@@ -5291,6 +5292,7 @@ if(h('crConfirmBtnA'))h('crConfirmBtnA').addEventListener('click',function(){
     startDate:currentRound.startDate,endDate:currentRound.endDate,
     label:roundLabel(currentRound.year,currentRound.roundNo),
     closedAt:Date.now(),
+    rules:currentRound.rules||null,
     selfSc:{},othSc:{},rsnNotes:{}
   });
   /* if a scheduled round happens to match what's being started now, pull
@@ -6523,6 +6525,7 @@ if(h('crConfirmBtn'))h('crConfirmBtn').addEventListener('click',function(){
     id:'r_'+Date.now(),
     label:currentRound.label,
     closedAt:Date.now(),
+    rules:currentRound.rules||null,
     selfSc:JSON.parse(JSON.stringify(selfSc)),
     othSc:JSON.parse(JSON.stringify(othSc)),
     rsnNotes:JSON.parse(JSON.stringify(rsnNotes))
@@ -8111,10 +8114,18 @@ function sovMaybeToast(isEmpty,msg){
 }
 function sovLvlRank(role){var k=personLevelKey(role);return k==='s'?2:(k==='k'?1:0);}
 /* ── cycles ── */
+/* The rules that belong to THIS cycle, or null when the cycle has none on record.
+   Deliberately NOT the EVAL_RULES global and NOT the built-in defaults: EVAL_RULES lives in each
+   device's localStorage (it is never synced), so it can differ from the rules the evaluators actually
+   used, and the built-in defaults are only a guess for a round that carries no rules. */
 function sovRulesOf(roundId){
-  if(roundId==='current')return (currentRound&&currentRound.rules)||EVAL_RULES||null;
+  if(roundId==='current')return (currentRound&&currentRound.rules)||null;
   var r=ROUNDS.filter(function(x){return x.id===roundId;})[0];
-  return (r&&r.rules)||null;
+  if(!r)return null;
+  if(r.rules)return r.rules;
+  /* a round archived before rules were stored with it: if it is the round that is still current, use its rules */
+  if(currentRound&&currentRound.rules&&r.year===currentRound.year&&r.roundNo===currentRound.roundNo)return currentRound.rules;
+  return null;
 }
 /* info = an entry of allSelectableRounds(). includeLive: merge the logged-in user's unsynced scores (current round only). */
 function sovMakeCycle(info,includeLive){
@@ -8188,8 +8199,13 @@ function sovRelKeysFor(evId,P,cyc){
   if(sovHasEmp(sovBosses2(P,cyc),E.empId))k.push('N+2');
   if(sovHasEmp(sovBosses(E,cyc),P.empId))k.push('N-1');
   if(sovHasEmp(sovBosses2(E,cyc),P.empId))k.push('N-2');
-  /* N: a peer under THIS cycle's rules, and not already one of the four above */
-  if(!k.length&&sovLvlRank(E.role)===sovLvlRank(P.role)&&sovRuleAllows(cyc?cyc.rules:sovRulesOf('current'),E,P))k.push('N');
+  /* N: same level, not already one of the four above, and -- only when THIS cycle carries a rule for the
+     evaluator's level -- allowed by that rule. With no rule on record the evaluation itself is the evidence
+     (a record can only exist for a pair that was allowed to evaluate), so it counts. */
+  if(!k.length&&sovLvlRank(E.role)===sovLvlRank(P.role)){
+    var cr=cyc?cyc.rules:sovRulesOf('current');
+    if(!(cr&&cr[E.role])||sovRuleAllows(cr,E,P))k.push('N');
+  }
   return k;
 }
 /* may this evaluator record count for this evaluated person?  Evaluator filters on: UNION of the ticked
@@ -8309,7 +8325,7 @@ function sovFilterSummaryText(skipOrg){
   return parts.join(' | ');
 }
 function sovFilterBarHTML(){
-  var relDefs=[['N+2','หัวหน้าของหัวหน้า'],['N+1','หัวหน้าโดยตรง'],['N','เพื่อนร่วมแผนก / ระดับเดียวกัน'],['N-1','ผู้ใต้บังคับบัญชาโดยตรง'],['N-2','ผู้ใต้บังคับบัญชาของผู้ใต้บังคับบัญชา']];
+  var relDefs=[['N+2','หัวหน้าของหัวหน้า'],['N+1','หัวหน้าโดยตรง'],['N','เพื่อนร่วมงานระดับเดียวกัน (ตามกติกาของรอบ ถ้ากำหนดไว้)'],['N-1','ผู้ใต้บังคับบัญชาโดยตรง'],['N-2','ผู้ใต้บังคับบัญชาของผู้ใต้บังคับบัญชา']];
   var lvlDefs=[['p','ป','ผู้ประเมินระดับปฏิบัติการ'],['k','ก','ผู้ประเมินระดับผู้บริหารระดับกลาง'],['s','ส','ผู้ประเมินระดับผู้บริหารระดับสูง']];
   var html='<div class="sov-filters sov-noprint">';
   /* ระดับของผู้ประเมิน: N-row, level-row, self-only row */
