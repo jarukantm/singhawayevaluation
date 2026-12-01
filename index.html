@@ -8119,6 +8119,13 @@ function sovLvlRank(role){var k=personLevelKey(role);return k==='s'?2:(k==='k'?1
    restrict N to evaluators of the SAME level as the evaluated person. */
 var SOV_N_SAME_LEVEL_ONLY=false;
 
+/* The database holds only evaluations that really happened, so by default N does NOT second-guess them
+   against the round's rules (rounds created in the Admin form always carry a full rule matrix, with every
+   un-ticked pair = {checked:false}; rules edited after people had evaluated, or evaluations made on a device
+   with other rules, then made existing rows vanish from N). Set true to also require the round's rule to
+   allow the pair (the stricter reading of "N follows the cycle's rules"). */
+var SOV_N_RESPECT_RULES=false;
+
 /* ── cycles ── */
 /* The rules that belong to THIS cycle, or null when the cycle has none on record.
    Deliberately NOT the EVAL_RULES global and NOT the built-in defaults: EVAL_RULES lives in each
@@ -8205,12 +8212,11 @@ function sovRelKeysFor(evId,P,cyc){
   if(sovHasEmp(sovBosses2(P,cyc),E.empId))k.push('N+2');
   if(sovHasEmp(sovBosses(E,cyc),P.empId))k.push('N-1');
   if(sovHasEmp(sovBosses2(E,cyc),P.empId))k.push('N-2');
-  /* N: a colleague -- not already one of the four above (and not the person) -- and, only when THIS cycle
-     carries a rule for the evaluator's level, allowed by that rule. With no rule on record the evaluation
-     itself is the evidence (a record can only exist for a pair that was allowed to evaluate), so it counts. */
+  /* N: a colleague -- not already one of the four above (and not the person). The evaluation record itself
+     is the evidence; the round's rule is consulted only when SOV_N_RESPECT_RULES is switched on. */
   if(!k.length&&(!SOV_N_SAME_LEVEL_ONLY||sovLvlRank(E.role)===sovLvlRank(P.role))){
     var cr=cyc?cyc.rules:sovRulesOf('current');
-    if(!(cr&&cr[E.role])||sovRuleAllows(cr,E,P))k.push('N');
+    if(!SOV_N_RESPECT_RULES||!(cr&&cr[E.role])||sovRuleAllows(cr,E,P))k.push('N');
   }
   return k;
 }
@@ -8389,6 +8395,32 @@ function sovDiagnose(){
   var info=allSelectableRounds().map(function(r){var c=sovMakeCycle(r,r.isCurrent);sovCycleIdx(c);return {round:r.label,id:r.id,rowsInDb:c._diag.inRound,readable:c._diag.usable,noScores:c._diag.noScores,unknownIds:c._diag.unknownEvaluator+c._diag.unknownEvaluated};});
   console.table(info);return info;
 }
+/* ── "my results" cards and charts at the top of the dashboard ──
+   They are the logged-in person's own results. With any evaluator filter on (N / N+x / N-x / level /
+   self-only) they read the database records about THAT person, through the very same filter and cycle
+   logic as the table, instead of the older live-session numbers (which only know what the logged-in
+   person typed in this browser). Same shape as getRoundScoreFor(): {overall,byCat,byFocus,byCriterion}. */
+var _sovCycCache={};
+function sovBeginRender(){_sovCycCache={};}
+function sovShapeForPerson(roundId,empId){
+  var info=allSelectableRounds().filter(function(r){return r.id===roundId;})[0];
+  var P=sovEmp(empId);
+  if(!info||!P)return null;
+  var cyc=_sovCycCache[roundId]||(_sovCycCache[roundId]=sovMakeCycle(info,!!info.isCurrent));
+  var byEv=sovCycleIdx(cyc)[empId]||{},recs=[];
+  Object.keys(byEv).forEach(function(ev){if(sovRecAllowed(byEv[ev],P,cyc,dbFilter))recs.push(byEv[ev]);});
+  var byCat={},byFocus={},byCriterion={};
+  CATS.forEach(function(cat){byCat[cat]=sovAvgRel(recs,CRITERIA.filter(function(c){return c.cat===cat;}));});
+  Object.keys(FDEF).forEach(function(f){byFocus[f]=sovAvgRel(recs,CRITERIA.filter(function(c){return c.foc===f;}));});
+  CRITERIA.forEach(function(c){byCriterion[c.id]=sovAvgRel(recs,[c]);});
+  return {overall:sovAvgRel(recs,CRITERIA),byCat:byCat,byFocus:byFocus,byCriterion:byCriterion,n:recs.length};
+}
+function sovMyScore(roundId,filter){
+  if(sovRelMode()&&CU){var s=sovShapeForPerson(roundId,CU.empId);if(s)return s;}
+  return getRoundScoreFor(roundId,CU.empId,filter);
+}
+/* does the logged-in person have any score for this round under the active evaluator filters? */
+function sovMyHasData(roundId){var s=sovShapeForPerson(roundId,CU.empId);return !!(s&&s.overall>0);}
 function sovFilterSummaryText(skipOrg){
   var parts=[];
   if(sovSelfOnly)parts.push('เฉพาะคะแนนประเมินตนเอง');
@@ -8442,7 +8474,7 @@ function sovFilterBarHTML(){
     if(sovRelActive())note+=' ผู้ประเมิน <b>'+SOV_REL_KEYS.filter(function(k){return sovRelSel[k];}).join(' + ')+'</b>';
     if(sovRelActive()&&sovLvlActive())note+=' <b>รวมกับ</b>';
     if(sovLvlActive())note+=' ผู้ประเมินระดับ <b>'+['p','k','s'].filter(function(k){return sovLvlSel[k];}).map(function(k){return PERSON_LEVEL_LABEL[k];}).join(' + ')+'</b>';
-    note+=' (นำคะแนนของผู้ประเมินที่เข้าเงื่อนไขข้อใดข้อหนึ่งมาเฉลี่ยรวมกัน นับผู้ประเมินคนละครั้ง, ไม่รวมคะแนนประเมินตนเอง และใช้แทนตัวเลือก "แสดงผล" ด้านบน)';
+    note+=' (นำคะแนนของผู้ประเมินที่เข้าเงื่อนไขข้อใดข้อหนึ่งมาเฉลี่ยรวมกัน นับผู้ประเมินคนละครั้ง, ไม่รวมคะแนนประเมินตนเอง และใช้แทนตัวเลือก "แสดงผล" ด้านบน) \u2014 การ์ดและกราฟคะแนนของคุณด้านบนใช้ตัวกรองนี้ด้วย';
   } else {
     note='ไม่เลือกระดับของผู้ประเมิน = แสดงคะแนนตามตัวเลือก "แสดงผล" ด้านบน (ค่าเริ่มต้น)';
   }
@@ -8877,7 +8909,8 @@ function renderDash(){
   }
 
   /* empty state check */
-  var noData=!hasData(dbFilter);
+  sovBeginRender();
+  var noData=sovRelMode()?!sovMyHasData(cmpNewer.id):!hasData(dbFilter);   /* evaluator filter on: no data = no database score for this person under it */
 
   /* --- 1d. SINGHAWAY SUMMARY CARD ---
      Left (40%): rank among all employees by Singhaway Overall score
@@ -8892,8 +8925,8 @@ function renderDash(){
      used to scale against 140px while the axis was drawn against the
      160px container, so 4.80 and 4.50 looked almost the same height). */
   if(CU&&CU.empId&&!noData){
-    var myScoreNewer_sw=getRoundScoreFor(cmpNewer.id,CU.empId,dbFilter);
-    var myScoreOlder_sw=dbCompareMode?getRoundScoreFor(cmpOlder.id,CU.empId,dbFilter):null;
+    var myScoreNewer_sw=sovMyScore(cmpNewer.id,dbFilter);
+    var myScoreOlder_sw=dbCompareMode?sovMyScore(cmpOlder.id,dbFilter):null;
     var allScoresNewer_sw=ALL_EMP.map(function(e){
       if(e.empId===CU.empId){
         var catValsMe=CATS.map(function(c){return myScoreNewer_sw.byCat[c];});
@@ -9015,8 +9048,8 @@ function renderDash(){
        what lets the table grow a 2nd round column + Variance column the
        instant dbCompareMode turns on, sourced from data nothing else
        independently recomputes. */
-    var tableNewer=getRoundScoreFor(cmpNewer.id,CU.empId,dbFilter);
-    var tableOlder=dbCompareMode?getRoundScoreFor(cmpOlder.id,CU.empId,dbFilter):null;
+    var tableNewer=sovMyScore(cmpNewer.id,dbFilter);
+    var tableOlder=dbCompareMode?sovMyScore(cmpOlder.id,dbFilter):null;
     function varianceCellHtml(oldVal,newVal){
       var diff=newVal-oldVal;
       var pct=oldVal?Math.round(diff/oldVal*100):0;
@@ -9157,7 +9190,7 @@ function renderDash(){
      FOCUS evaluation itself) as the target to aim for. */
   if(CU&&CU.empId&&!noData){
     var fkeysSummary=Object.keys(FDEF);
-    var myScoreA_foc=getRoundScoreFor(dbCompareA,CU.empId,dbFilter);
+    var myScoreA_foc=sovMyScore(dbCompareA,dbFilter);
     var allScoresA_foc=ALL_EMP.map(function(e){
       if(e.empId===CU.empId){
         var focValsMe=fkeysSummary.map(function(f){return myScoreA_foc.byFocus[f];});
@@ -9202,9 +9235,9 @@ function renderDash(){
        not the old dbFilter/avgScore2/mockRound1 path -- this is what
        keeps this chart in sync with the dropdowns, the summary card, and
        the table (spec item 8: one shared data source everywhere). */
-    var myScoreNewer_foc=getRoundScoreFor(cmpNewer.id,CU.empId,dbFilter);
+    var myScoreNewer_foc=sovMyScore(cmpNewer.id,dbFilter);
     var focScores={};fkeys.forEach(function(f){focScores[f]=myScoreNewer_foc.byFocus[f];});
-    var myScoreOlder_foc=dbCompareMode?getRoundScoreFor(cmpOlder.id,CU.empId,dbFilter):null;
+    var myScoreOlder_foc=dbCompareMode?sovMyScore(cmpOlder.id,dbFilter):null;
     var focValsHas=fkeys.map(function(f){return focScores[f];}).filter(function(a){return a>0;});
     var focAvgAll=focValsHas.length?focValsHas.reduce(function(a,b){return a+b;},0)/focValsHas.length:0;
     var avgLinePct=focAvgAll?(1-focAvgAll/5)*100:null; /* position of the dashed average line, top-down, within the 0-5 scaled area only */
