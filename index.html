@@ -8113,6 +8113,12 @@ function sovMaybeToast(isEmpty,msg){
   if(isEmpty)toast(icon('alerttriangle',18),msg||'ไม่มีข้อมูลดังกล่าว','','var(--L)');
 }
 function sovLvlRank(role){var k=personLevelKey(role);return k==='s'?2:(k==='k'?1:0);}
+/* N = a colleague: an evaluator who is NOT the person's own supervisor / supervisor's supervisor /
+   direct report / report's report, and not the person. By default the evaluator's level does not matter
+   (e.g. a ป from another แผนก rating a ก is N) -- levels have their own filter (ป / ก / ส). Set true to
+   restrict N to evaluators of the SAME level as the evaluated person. */
+var SOV_N_SAME_LEVEL_ONLY=false;
+
 /* ── cycles ── */
 /* The rules that belong to THIS cycle, or null when the cycle has none on record.
    Deliberately NOT the EVAL_RULES global and NOT the built-in defaults: EVAL_RULES lives in each
@@ -8137,7 +8143,7 @@ function sovMakeCycle(info,includeLive){
           supervisors:(rnd&&rnd.supervisors)||null, /* optional snapshot {empId: supervisorEmpId} for this cycle */
           includeLive:!!includeLive,_lines:{},_idx:null,_recs:{}};
 }
-function sovCycleIdx(cyc){if(!cyc._idx)cyc._idx=sovBuildRelIndex(cyc.label,cyc.includeLive);return cyc._idx;}
+function sovCycleIdx(cyc){if(!cyc._idx){cyc._diag={};cyc._idx=sovBuildRelIndex(cyc.label,cyc.includeLive,cyc._diag);}return cyc._idx;}
 
 /* ── reporting lines ──
    Direct supervisor(s) of p, in this order of preference:
@@ -8199,10 +8205,10 @@ function sovRelKeysFor(evId,P,cyc){
   if(sovHasEmp(sovBosses2(P,cyc),E.empId))k.push('N+2');
   if(sovHasEmp(sovBosses(E,cyc),P.empId))k.push('N-1');
   if(sovHasEmp(sovBosses2(E,cyc),P.empId))k.push('N-2');
-  /* N: same level, not already one of the four above, and -- only when THIS cycle carries a rule for the
-     evaluator's level -- allowed by that rule. With no rule on record the evaluation itself is the evidence
-     (a record can only exist for a pair that was allowed to evaluate), so it counts. */
-  if(!k.length&&sovLvlRank(E.role)===sovLvlRank(P.role)){
+  /* N: a colleague -- not already one of the four above (and not the person) -- and, only when THIS cycle
+     carries a rule for the evaluator's level, allowed by that rule. With no rule on record the evaluation
+     itself is the evidence (a record can only exist for a pair that was allowed to evaluate), so it counts. */
+  if(!k.length&&(!SOV_N_SAME_LEVEL_ONLY||sovLvlRank(E.role)===sovLvlRank(P.role))){
     var cr=cyc?cyc.rules:sovRulesOf('current');
     if(!(cr&&cr[E.role])||sovRuleAllows(cr,E,P))k.push('N');
   }
@@ -8272,18 +8278,61 @@ function sovOrgOptions(people){
   var srt=function(o){return Object.keys(o).filter(function(k){return k;}).sort(function(a,b){return a.localeCompare(b,'th');});};
   return {groups:srt(gs),divs:srt(ds),depts:srt(ts),hasNone:hasNone};
 }
+/* ── reading the database rows tolerantly ──
+   The rows come from a hand-editable Google Sheet. Exact string matching made a stray space, a different
+   letter case, a numeric id (6265 instead of EMP6265) or a header with a trailing space hide a row
+   completely and silently. Everything below compares in normalised form instead. */
+function sovNormId(v){
+  var s=String(v==null?'':v).trim();
+  if(!s)return '';
+  if(/^\d+$/.test(s))return 'EMP'+s;
+  var m=s.match(/^emp[\s_\-]*(\d+)$/i);
+  return m?('EMP'+m[1]):s;
+}
+function sovNormText(s){return String(s==null?'':s).replace(/\s+/g,'').toLowerCase();}
+/* "รอบที่ 1/2569", "1/2569", "รอบที่1/ 2569" -> 2569/1 */
+function sovRoundKey(lbl){
+  var m=String(lbl==null?'':lbl).match(/(\d+)\s*\/\s*(\d{4})/);
+  return m?(m[2]+'/'+parseInt(m[1],10)):sovNormText(lbl);
+}
+/* E/G/S/L/I in any case, or the numbers 1-5 */
+function sovLetter(v){
+  if(v==null)return '';
+  var s=String(v).trim().toUpperCase();
+  if(RVAL[s])return s;
+  if(/^[1-5](\.0+)?$/.test(s))return {'5':'E','4':'G','3':'S','2':'L','1':'I'}[s.charAt(0)];
+  return '';
+}
 /* { evaluatedEmpId: { evaluatorEmpId: {evId,evRole,isSelf,scores:{critId:letter}} } }
-   A self-assessment is the record where evaluator === evaluated (isSelf). */
-function sovBuildRelIndex(roundLbl,includeLive){
+   A self-assessment is the record where evaluator === evaluated (isSelf).
+   diag (optional) is filled with how many rows survived each step, for the "why is it empty?" message. */
+function sovBuildRelIndex(roundLbl,includeLive,diag){
   var idx={};
+  diag=diag||{};
+  diag.all=0;diag.inRound=0;diag.noIds=0;diag.unknownEvaluator=0;diag.unknownEvaluated=0;diag.noScores=0;diag.usable=0;
+  diag.rounds={};diag.unknownSample=[];
   function put(edId,rec){(idx[edId]=idx[edId]||{})[rec.evId]=rec;}
   try{
-    (roundLbl?SimDB.rowsForRound(roundLbl):SimDB.allRows()).forEach(function(row){
-      var ev=row['รหัสพนักงานผู้ประเมิน'],ed=row['รหัสพนักงานผู้ถูกประเมิน'];
-      if(!ev||!ed)return;
+    var wantKey=roundLbl?sovRoundKey(roundLbl):null;
+    var cols=CRITERIA.map(function(c){return {id:c.id,key:sovNormText(buildDbColumnLabel(c.id))};});
+    SimDB.allRows().forEach(function(row){
+      diag.all++;
+      var lbl=row['รอบการประเมิน'];
+      diag.rounds[String(lbl==null?'':lbl).trim()]=(diag.rounds[String(lbl==null?'':lbl).trim()]||0)+1;
+      if(wantKey!==null&&sovRoundKey(lbl)!==wantKey)return;
+      diag.inRound++;
+      var norm={};
+      Object.keys(row).forEach(function(k){norm[sovNormText(k)]=row[k];});
+      var ev=sovNormId(norm[sovNormText('รหัสพนักงานผู้ประเมิน')]||norm['userid']);
+      var ed=sovNormId(norm[sovNormText('รหัสพนักงานผู้ถูกประเมิน')]);
+      if(!ev||!ed){diag.noIds++;return;}
+      if(!sovEmp(ev)){diag.unknownEvaluator++;if(diag.unknownSample.length<4)diag.unknownSample.push(ev);return;}
+      if(!sovEmp(ed)){diag.unknownEvaluated++;if(diag.unknownSample.length<4)diag.unknownSample.push(ed);return;}
       var sc={},any=false;
-      CRITERIA.forEach(function(c){var v=row[buildDbColumnLabel(c.id)];if(v&&RVAL[v]){sc[c.id]=v;any=true;}});
-      if(any)put(ed,{evId:ev,evRole:row['ระดับพนักงานผู้ประเมิน']||getEvalRole(ev),scores:sc,isSelf:ev===ed});
+      cols.forEach(function(c){var l=sovLetter(norm[c.key]);if(l){sc[c.id]=l;any=true;}});
+      if(!any){diag.noScores++;return;}
+      diag.usable++;
+      put(ed,{evId:ev,evRole:(sovEmp(ev)||{}).role||getEvalRole(ev),scores:sc,isSelf:ev===ed});
     });
   }catch(e){console.error('sovBuildRelIndex: SimDB read failed',e);}
   if(includeLive&&CU){
@@ -8316,6 +8365,30 @@ function sovOrgPathText(){
   if(sovOrg.t)parts.push(sovOrg.t===SOV_NONE?'(สังกัดฝ่ายโดยตรง)':sovOrg.t);
   return parts.join(' \u203A ');
 }
+/* One-paragraph explanation of where the database rows were lost, for a cycle that produced no score. */
+function sovWhyEmptyHTML(cyc){
+  sovCycleIdx(cyc);
+  var d=cyc._diag||{},label='ปี '+cyc.year+' '+sovEsc(cyc.label);
+  var rounds=Object.keys(d.rounds||{}).map(function(k){return '\u201c'+sovEsc(k)+'\u201d '+d.rounds[k]+' แถว';}).join(', ')||'\u2014';
+  var h2='<b>รอบ '+label+'</b>: ในฐานข้อมูลมีทั้งหมด '+d.all+' แถว \u00B7 เป็นของรอบนี้ '+d.inRound+' แถว';
+  if(d.inRound){
+    h2+=' \u00B7 อ่านคะแนนได้ '+d.usable+' แถว';
+    if(d.noScores)h2+=' \u00B7 ไม่มีคะแนนที่อ่านได้ '+d.noScores+' แถว';
+    if(d.unknownEvaluator||d.unknownEvaluated)h2+=' \u00B7 รหัสพนักงานที่ไม่รู้จัก '+(d.unknownEvaluator+d.unknownEvaluated)+' แถว'+(d.unknownSample.length?' (เช่น '+d.unknownSample.map(sovEsc).join(', ')+')':'');
+    if(d.noIds)h2+=' \u00B7 แถวที่ไม่มีรหัสผู้ประเมิน/ผู้ถูกประเมิน '+d.noIds+' แถว';
+    if(d.usable)h2+=' \u2014 มีคะแนนอยู่แต่ไม่ตรงเงื่อนไขที่เลือก หรือเป็นของพนักงานที่ไม่อยู่ในรายชื่อที่แสดง';
+  } else if(d.all){
+    h2+=' \u2014 ไม่มีแถวของรอบนี้เลย รอบที่พบในฐานข้อมูล: '+rounds+' (ลองเลือกรอบที่ถูกต้องที่ช่องเลือกรอบด้านบน)';
+  } else {
+    h2+=' \u2014 ฐานข้อมูลยังไม่มีข้อมูล หรือโหลดไม่สำเร็จ (ดูแถวสถานะด้านบน)';
+  }
+  return h2;
+}
+/* console helper: sovDiagnose() */
+function sovDiagnose(){
+  var info=allSelectableRounds().map(function(r){var c=sovMakeCycle(r,r.isCurrent);sovCycleIdx(c);return {round:r.label,id:r.id,rowsInDb:c._diag.inRound,readable:c._diag.usable,noScores:c._diag.noScores,unknownIds:c._diag.unknownEvaluator+c._diag.unknownEvaluated};});
+  console.table(info);return info;
+}
 function sovFilterSummaryText(skipOrg){
   var parts=[];
   if(sovSelfOnly)parts.push('เฉพาะคะแนนประเมินตนเอง');
@@ -8325,7 +8398,7 @@ function sovFilterSummaryText(skipOrg){
   return parts.join(' | ');
 }
 function sovFilterBarHTML(){
-  var relDefs=[['N+2','หัวหน้าของหัวหน้า'],['N+1','หัวหน้าโดยตรง'],['N','เพื่อนร่วมงานระดับเดียวกัน (ตามกติกาของรอบ ถ้ากำหนดไว้)'],['N-1','ผู้ใต้บังคับบัญชาโดยตรง'],['N-2','ผู้ใต้บังคับบัญชาของผู้ใต้บังคับบัญชา']];
+  var relDefs=[['N+2','หัวหน้าของหัวหน้า'],['N+1','หัวหน้าโดยตรง'],['N','เพื่อนร่วมงาน (ไม่ใช่สายบังคับบัญชาตรง) ตามกติกาของรอบ ถ้ากำหนดไว้'],['N-1','ผู้ใต้บังคับบัญชาโดยตรง'],['N-2','ผู้ใต้บังคับบัญชาของผู้ใต้บังคับบัญชา']];
   var lvlDefs=[['p','ป','ผู้ประเมินระดับปฏิบัติการ'],['k','ก','ผู้ประเมินระดับผู้บริหารระดับกลาง'],['s','ส','ผู้ประเมินระดับผู้บริหารระดับสูง']];
   var html='<div class="sov-filters sov-noprint">';
   /* ระดับของผู้ประเมิน: N-row, level-row, self-only row */
@@ -9552,9 +9625,9 @@ function scoreOverviewSection(ctx){
     +' oninput="sovSearchInput(this)"></div>'
     +'<span style="font-size:11px;color:var(--t1)">แสดง <b style="color:var(--t0)">'+filtered.length+'</b> จาก '+scopeTotal+' คน</span></div>';
 
-  /* a score filter is on but nobody in view has any matching score yet */
+  /* a score filter is on but nobody in view has any matching score: say where the rows were lost */
   if(relOn&&filtered.length&&withAny===0){
-    html+='<div class="sov-info">ไม่มีคะแนนประเมินในระดับที่เลือกสำหรับพนักงานที่แสดงอยู่ (ต้องมีการ Save/Submit การประเมินในรอบนี้ก่อน) \u2014 ลองเลือกเงื่อนไขอื่นเพิ่ม หรือกด "ล้างตัวกรอง"</div>';
+    html+='<div class="sov-info">ไม่มีคะแนนประเมินในระดับที่เลือกสำหรับพนักงานที่แสดงอยู่<br><span style="font-size:10px;color:var(--t1)">'+sovWhyEmptyHTML(baseCyc)+(cmpOn?'<br>'+sovWhyEmptyHTML(cmpCyc):'')+'</span></div>';
   }
 
   if(engine)html+=sovStatusHTML();
