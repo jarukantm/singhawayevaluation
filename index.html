@@ -900,6 +900,18 @@ button,input,select{font-family:var(--fb)}
 .sov-cmpbar small{font-size:10px;color:var(--t1)}
 .sov-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px;font-size:10px;color:var(--t1)}
 @media(max-width:680px){.sov-flbl{min-width:100%}.sov-sel select{min-width:130px}.sov-filters{padding:9px 10px}}
+/* Mobile-only Hide/Unhide of อันดับ + Singhaway + FOCUS. Screen media only, so print/PDF is never affected. */
+.sov-colbtn,.sov-hidbadge{display:none}
+.sov-colbtn{align-items:center;gap:6px;padding:6px 12px;font-size:11px;font-weight:700;border:1.5px solid var(--b1);border-radius:var(--r);background:var(--s0);color:var(--t1);cursor:pointer;transition:.12s}
+.sov-colbtn.on{background:var(--pb);border-color:var(--pb);color:#fff;flex:1 1 100%;justify-content:center;padding:9px 12px}
+.sov-hidbadge{align-items:center;gap:4px;margin:4px 0 0;padding:3px 8px;font-size:9px;font-weight:700;border:1.5px dashed var(--pb);border-radius:99px;background:rgba(13,110,231,.08);color:var(--pb);cursor:pointer}
+@media screen and (max-width:768px){
+  .sov-colbtn{display:inline-flex}
+  .sov-tbl.sov-hide .sov-c-rank,.sov-tbl.sov-hide .sov-c-sw,.sov-tbl.sov-hide .sov-c-foc{display:none}
+  .sov-tbl.sov-hide{min-width:0}   /* the base style forces 680px, which would keep 2 columns stretched wider than the phone */
+  .sov-tbl.sov-hide .sov-hidbadge{display:flex;width:max-content;max-width:100%}   /* on its own line under "พนักงาน" */
+}
+body.printing-dash .sov-tbl.sov-hide .sov-c-rank,body.printing-dash .sov-tbl.sov-hide .sov-c-sw,body.printing-dash .sov-tbl.sov-hide .sov-c-foc{display:table-cell!important}
 .sov-tbl .lv-k td{background:rgba(13,110,231,.03)}
 .sov-tbl .lv-p td{background:var(--s0)}
 .sov-lv{display:inline-block;padding:2px 8px;border-radius:5px;font-size:9px;font-weight:700;color:#fff}
@@ -2674,7 +2686,7 @@ function toast(ico,msg,sub,col){
  * body.printing-dash (and any pdf-hide-* class) is removed again on
  * 'afterprint' so the live app UI is unaffected once the dialog closes. */
 var PDF_SECTIONS=[
-  {id:'singhaway',label:'ผลการประเมิน Singhaway Values'},
+  {id:'singhaway',label:'ผลการประเมิน Singhaway'},
   {id:'focus',label:'ผลการประเมินคะแนน FOCUS'},
   {id:'feedback',label:'ข้อเสนอแนะจากการประเมิน'},
   {id:'overview',label:'ภาพรวมคะแนนรายบุคคล'}
@@ -3079,7 +3091,7 @@ function renderCompareCardHTML(){
   return html;
 }
 /* ============================================================
- * FOCUS / Singhaway Values aggregate charts (org-wide, cascading
+ * FOCUS / Singhaway aggregate charts (org-wide, cascading
  * กลุ่ม > ฝ่าย > แผนก filter). Salvaged from an earlier version of this
  * page: everything here is aggregate-only (averages/counts per scope,
  * never a named individual), so it's Task-2 compliant as-is -- EXCEPT
@@ -3247,7 +3259,7 @@ function renderFocusChartHTML(){
   return html;
 }
 /* Shared "แยกตามระดับคะแนน" (count-per-level) block, used by BOTH the
- * FOCUS chart and the Singhaway Values chart so the axis toggle
+ * FOCUS chart and the Singhaway chart so the axis toggle
  * consistently switches the presentation of both graphs together. This
  * reflects each person's overall score level (there's only one level
  * per person in this data model, not a level per topic/category), so
@@ -3287,7 +3299,7 @@ function renderLevelCountBlockHTML(peopleInScope){
 function renderSinghawayChartHTML(){
   var scope=focusSinghawayScope();
   var peopleInScope=scope.peopleInScope,scopeLabel=scope.scopeLabel;
-  var html='<div class="card" style="margin-bottom:14px"><div class="chd"><div class="db-sh-ico" style="background:var(--s2)">'+icon('star',16)+'</div><div class="db-sh-ttl">\u0e2a\u0e23\u0e38\u0e1b\u0e04\u0e30\u0e41\u0e19\u0e19 Singhaway Values</div></div><div style="padding:14px 16px">';
+  var html='<div class="card" style="margin-bottom:14px"><div class="chd"><div class="db-sh-ico" style="background:var(--s2)">'+icon('star',16)+'</div><div class="db-sh-ttl">\u0e2a\u0e23\u0e38\u0e1b\u0e04\u0e30\u0e41\u0e19\u0e19 Singhaway</div></div><div style="padding:14px 16px">';
   if(!peopleInScope.length){
     html+='<div class="wb" style="margin-bottom:0"><span>\u2139\uFE0F</span><span>\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e1e\u0e19\u0e31\u0e01\u0e07\u0e32\u0e19\u0e43\u0e19\u0e23\u0e30\u0e14\u0e31\u0e1a "'+scopeLabel+'"</span></div></div></div>';
     return html;
@@ -3477,7 +3489,7 @@ function exportAdminScoresExcel(){
       htmlOut+='<tr><td>'+f+'</td><td>'+FDEF[f].nm+'</td><td>'+avg.toFixed(2)+'</td><td>'+s2l(avg).l+'</td></tr>';
     });
     htmlOut+='</table>';
-    htmlOut+='<h3>Singhaway Values</h3><table border="1"><tr><th>Value</th><th>Average</th><th>Level</th></tr>';
+    htmlOut+='<h3>Singhaway</h3><table border="1"><tr><th>Value</th><th>Average</th><th>Level</th></tr>';
     CATS.forEach(function(cat){
       var vals=peopleInScope.map(function(e){return mockScoreFor(e.empId).byCat[cat];});
       var avg=vals.reduce(function(a,b){return a+b;},0)/vals.length;
@@ -3851,7 +3863,7 @@ function renderAdminScoresBody(html){
   }
   html+='</div></div>';
 
-  /* ── Singhaway Values summary chart (item 2) ──
+  /* ── Singhaway summary chart (item 2) ──
      Mirrors the FOCUS chart's bar-chart style but keyed off CATS/CAT_META
      (Family/Courage/Premium Quality/Happiness) and each person's byCat
      scores instead of byFocus -- reuses the exact same org-filter scope
@@ -3863,7 +3875,7 @@ function renderAdminScoresBody(html){
       catAvgScoped[cat]=vals.length?vals.reduce(function(a,b){return a+b;},0)/vals.length:0;
     });
     var catChartH=200;
-    html+='<div class="card" style="margin-bottom:14px"><div class="chd"><div class="db-sh-ico" style="background:var(--s2)">'+icon('star',16)+'</div><div class="db-sh-ttl">สรุปคะแนน Singhaway Values</div></div>';
+    html+='<div class="card" style="margin-bottom:14px"><div class="chd"><div class="db-sh-ico" style="background:var(--s2)">'+icon('star',16)+'</div><div class="db-sh-ttl">สรุปคะแนน Singhaway</div></div>';
     html+='<div style="padding:14px 16px">';
     /* Lighter-shade comparison colors per the spec's explicit color table */
     var catCmpColors={'Family':'#93C5FD','Courage':'#67E8F9','Premium Quality':'#BFDBFE','Happiness':'#D8B4FE'};
@@ -8029,6 +8041,10 @@ var sovOrg={g:'',d:'',t:''};             /* group / division / department ('__no
 var sovView='person';                    /* 'person' | 'unit' */
 var sovToastPending=false;               /* set by a user action; consumed by the next render */
 var SOV_NONE='__none__';
+/* Mobile column hiding: อันดับ + Singhaway group + FOCUS group. Default = shown (false). The flag lives here,
+   not in the DOM, so a filter / round / search change that rebuilds the table keeps it. The CSS that actually
+   hides the columns only applies on screens <= 768px (and never in print), so desktop and PDF are untouched. */
+var sovColsHidden=false;
 function sovRelActive(){return SOV_REL_KEYS.some(function(k){return sovRelSel[k];});}
 function sovLvlActive(){return !!(sovLvlSel.p||sovLvlSel.k||sovLvlSel.s);}
 function sovRelMode(){return sovSelfOnly||sovRelActive()||sovLvlActive();} /* scores come from per-evaluator data */
@@ -8078,6 +8094,7 @@ function sovSetOrg(level,val){
   sovToastPending=true;renderDash();
 }
 function sovResetFilters(){
+  sovColsHidden=false;
   sovSelfOnly=false;
   SOV_REL_KEYS.forEach(function(k){sovRelSel[k]=false;});
   sovLvlSel={p:false,k:false,s:false};
@@ -8104,6 +8121,13 @@ function sovDrillEl(el){
   else if(lv==='d'){sovOrg={g:g,d:d,t:''};}
   else {sovOrg={g:g,d:d,t:t};sovView='person';}
   sovToastPending=true;renderDash();
+}
+function sovToggleCols(){sovColsHidden=!sovColsHidden;renderDash();}
+var SOV_EYE_OFF='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function sovColBtnHTML(){
+  var hid=sovColsHidden;
+  return '<button type="button" class="sov-colbtn sov-noprint'+(hid?' on':'')+'" onclick="sovToggleCols()" aria-pressed="'+(hid?'true':'false')+'" title="'+(hid?'แสดงคอลัมน์ที่ซ่อนไว้กลับมา (Unhide)':'ซ่อนคอลัมน์ที่ไม่จำเป็นเพื่อให้ตารางพอดีหน้าจอ (Hide)')+'">'
+    +(hid?icon('eye',14):SOV_EYE_OFF)+'<span>'+(hid?'แสดงคอลัมน์ อันดับ / Singhaway / FOCUS':'ซ่อนคอลัมน์ อันดับ / Singhaway / FOCUS')+'</span></button>';
 }
 function sovMaybeToast(isEmpty,msg){
   if(!sovToastPending)return;
@@ -8434,7 +8458,7 @@ function sovFilterBarHTML(){
   var lvlDefs=[['p','ป','ผู้ประเมินระดับปฏิบัติการ'],['k','ก','ผู้ประเมินระดับผู้บริหารระดับกลาง'],['s','ส','ผู้ประเมินระดับผู้บริหารระดับสูง']];
   var html='<div class="sov-filters sov-noprint">';
   /* ระดับของผู้ประเมิน: N-row, level-row, self-only row */
-  html+='<div class="sov-frow sov-frow-top"><div class="sov-flbl">ระดับของผู้ประเมิน<small>นับเฉพาะคะแนนจากผู้ประเมินระดับที่เลือก</small></div><div class="sov-fcol">';
+  html+='<div class="sov-frow sov-frow-top"><div class="sov-flbl">ระดับของผู้ประเมิน<small>แสดงเฉพาะคะแนนจากผู้ประเมินระดับที่เลือก</small></div><div class="sov-fcol">';
   html+='<div class="sov-chips">';
   relDefs.forEach(function(d){
     var on=!!sovRelSel[d[0]];
@@ -8720,7 +8744,7 @@ function renderAssignedOrgDashboardHTML(assignment){
   });
   var catOverall=CATS.reduce(function(s,cat){return s+catAvg[cat];},0)/CATS.length;
   var catOverallLbl=s2l(catOverall);
-  html+='<div class="card"><div class="chd"><div class="db-sh-ico" style="background:var(--s2)">'+icon('star',16)+'</div><div class="db-sh-ttl">สรุปคะแนน Singhaway Values \u2014 '+assignment.orgValue+'</div></div>';
+  html+='<div class="card"><div class="chd"><div class="db-sh-ico" style="background:var(--s2)">'+icon('star',16)+'</div><div class="db-sh-ttl">สรุปคะแนน Singhaway \u2014 '+assignment.orgValue+'</div></div>';
   html+='<div style="padding:14px 16px">';
   html+='<div style="display:flex;align-items:baseline;gap:10px;margin-bottom:14px"><span style="font-size:11px;color:var(--t1)">คะแนนรวมภาพรวม:</span><span style="font-family:var(--fh);font-size:20px;font-weight:800;color:var(--t0)">'+catOverall.toFixed(2)+'</span><span class="rb-inl" style="background:'+RCOL[catOverallLbl.l]+'">'+catOverallLbl.l+' \u2013 '+RNAME[catOverallLbl.l]+'</span></div>';
   html+='<div style="display:flex;gap:14px;align-items:flex-end;height:150px;padding:0 10px 0 4px">';
@@ -8751,7 +8775,7 @@ function renderAssignedOrgIndividualScoreTableHTML(peopleInOrg,assignment){
   var html='<div class="card" style="margin-top:14px"><div class="chd"><div class="db-sh-ico" style="background:var(--blt)">'+icon('trendingup',18)+'</div><div class="db-sh-ttl">\u0e20\u0e32\u0e1e\u0e23\u0e27\u0e21\u0e04\u0e30\u0e41\u0e19\u0e19\u0e23\u0e32\u0e22\u0e1a\u0e38\u0e04\u0e04\u0e25 \u2014 '+assignment.orgValue+'</div></div>';
   html+='<div style="padding:14px 16px"><div style="overflow-x:auto"><table class="sov-tbl"><thead><tr>';
   html+='<th style="text-align:left;min-width:180px">\u0e1e\u0e19\u0e31\u0e01\u0e07\u0e32\u0e19</th><th>\u0e23\u0e30\u0e14\u0e31\u0e1a</th>';
-  CATS.forEach(function(c){var m=CAT_META[c];html+='<th style="color:'+m.cl+';font-size:9px">'+c.split(' ').slice(-1)[0]+'</th>';});
+  CATS.forEach(function(c){var m=CAT_META[c];html+='<th style="color:'+m.cl+';font-size:9px;white-space:normal;line-height:1.2;min-width:78px">'+m.lb+'</th>';});
   html+='<th style="color:#1D9E75;font-size:10px;min-width:90px">\u0e04\u0e30\u0e41\u0e19\u0e19\u0e23\u0e27\u0e21 Singhaway</th>';
   fkeys.forEach(function(f){html+='<th style="color:'+FDEF[f].cl+';font-size:9px">'+f+'</th>';});
   html+='<th style="color:#534AB7;font-size:10px;min-width:90px">\u0e04\u0e30\u0e41\u0e19\u0e19\u0e23\u0e27\u0e21 FOCUS</th>';
@@ -9036,7 +9060,7 @@ function renderDash(){
   /* --- 2. SINGHAWAY TABLE --- */
   html+='<div class="card" data-pdf-sec="singhaway">';
   html+='<div class="chd"><div class="db-sh-ico" style="background:var(--s2)">'+icon('star',16)+'</div>';
-  html+='<div class="db-sh-ttl">\u0e1c\u0e25\u0e01\u0e32\u0e23\u0e1b\u0e23\u0e30\u0e40\u0e21\u0e34\u0e19 Singhaway Values</div>';
+  html+='<div class="db-sh-ttl">\u0e1c\u0e25\u0e01\u0e32\u0e23\u0e1b\u0e23\u0e30\u0e40\u0e21\u0e34\u0e19 Singhaway</div>';
   if(dbScale!==5)html+='<span style="font-size:10px;font-weight:700;color:var(--pb);background:var(--blt);padding:2px 8px;border-radius:5px">\u0e40\u0e15\u0e47\u0e21 '+dbScale.toFixed(2)+'</span>';
   html+='</div>';
   if(noData){
@@ -9656,7 +9680,7 @@ function scoreOverviewSection(ctx){
     +'" placeholder="\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e0a\u0e37\u0e48\u0e2d \u0e23\u0e2b\u0e31\u0e2a \u0e41\u0e1c\u0e19\u0e01..."'
     +' style="width:100%;padding:8px 12px 8px 32px;border:1.5px solid var(--b1);border-radius:var(--r);font-size:12px;outline:none" '
     +' oninput="sovSearchInput(this)"></div>'
-    +'<span style="font-size:11px;color:var(--t1)">แสดง <b style="color:var(--t0)">'+filtered.length+'</b> จาก '+scopeTotal+' คน</span></div>';
+    +'<span style="font-size:11px;color:var(--t1)">แสดง <b style="color:var(--t0)">'+filtered.length+'</b> จาก '+scopeTotal+' คน</span>'+sovColBtnHTML()+'</div>';
 
   /* a score filter is on but nobody in view has any matching score: say where the rows were lost */
   if(relOn&&filtered.length&&withAny===0){
@@ -9712,35 +9736,36 @@ function scoreOverviewSection(ctx){
   var evalCol=relOn&&!sovSelfOnly; /* "ผู้ประเมิน (คน)" column is meaningless for self-assessment */
   var extraCol=evalCol?1:0;
   var nCols=4+CATS.length+fkeys.length+extraCol;
-  html+='<div style="overflow-x:auto"><table class="sov-tbl"><thead>';
+  html+='<div style="overflow-x:auto"><table class="sov-tbl'+(sovColsHidden?' sov-hide':'')+'"><thead>';
   /* row 1: group headers */
-  html+='<tr><th rowspan="2" style="text-align:left;min-width:180px">'+(unitMode?'หน่วยงาน ('+uLvName+')':'พนักงาน')+'</th>';
-  html+='<th rowspan="2" title="อันดับ'+(unitMode?'ตามคะแนนรวม':'ภายในระดับเดียวกัน (เรียงตามคะแนนรวม)')+'">อันดับ</th>';
-  html+='<th class="sov-grp" colspan="'+(CATS.length+1)+'" style="background:#1D9E75">Singhaway Values</th>';
-  html+='<th class="sov-grp" colspan="'+(fkeys.length+1)+'" style="background:#534AB7">FOCUS</th>';
+  html+='<tr><th rowspan="2" style="text-align:left;min-width:180px">'+(unitMode?'หน่วยงาน ('+uLvName+')':'พนักงาน')+(sovColsHidden?'<button type="button" class="sov-hidbadge sov-noprint" onclick="sovToggleCols()">'+icon('eye',12)+' ซ่อนอยู่ 3 คอลัมน์ \u00B7 แสดง</button>':'')+'</th>';
+  html+='<th class="sov-c-rank" rowspan="2" title="อันดับ'+(unitMode?'ตามคะแนนรวม':'ภายในระดับเดียวกัน (เรียงตามคะแนนรวม)')+'">อันดับ</th>';
+  html+='<th class="sov-grp sov-c-sw" colspan="'+(CATS.length+1)+'" style="background:#1D9E75">Singhaway</th>';
+  html+='<th class="sov-grp sov-c-foc" colspan="'+(fkeys.length+1)+'" style="background:#534AB7">FOCUS</th>';
   if(evalCol)html+='<th rowspan="2" title="จำนวนผู้ประเมินในกลุ่มที่เลือกที่มีคะแนนให้พนักงานคนนี้">ผู้ประเมิน<small>(คน)</small></th>';
   html+='</tr><tr>';
   /* row 2: columns */
-  CATS.forEach(function(c){var m=CAT_META[c];html+='<th title="'+m.lb+'" style="color:var(--t0);border-bottom:3px solid '+m.cl+';font-size:10px;white-space:normal;line-height:1.2;min-width:62px">'+c+'<small>'+m.lb+'</small></th>';});
-  html+='<th style="color:#1D9E75;font-size:10px;min-width:96px">คะแนนรวม<small>Singhaway</small></th>';
-  fkeys.forEach(function(f){html+='<th title="'+f+' = '+FDEF[f].nm+'" style="color:var(--t0);border-bottom:3px solid '+FDEF[f].cl+';font-size:11px;min-width:62px">'+f+'<small>'+FDEF[f].nm+'</small></th>';});
-  html+='<th style="color:#534AB7;font-size:10px;min-width:96px">คะแนนรวม<small>FOCUS</small></th>';
+  CATS.forEach(function(c){var m=CAT_META[c];html+='<th class="sov-c-sw" title="'+m.lb+'" style="color:var(--t0);border-bottom:3px solid '+m.cl+';font-size:10px;white-space:normal;line-height:1.2;min-width:78px">'+m.lb+'</th>';});
+  html+='<th class="sov-c-sw" style="color:#1D9E75;font-size:10px;min-width:96px">คะแนนรวม<small>Singhaway</small></th>';
+  fkeys.forEach(function(f){html+='<th class="sov-c-foc" title="'+f+' = '+FDEF[f].nm+'" style="color:var(--t0);border-bottom:3px solid '+FDEF[f].cl+';font-size:11px;min-width:62px">'+f+'<small>'+FDEF[f].nm+'</small></th>';});
+  html+='<th class="sov-c-foc" style="color:#534AB7;font-size:10px;min-width:96px">คะแนนรวม<small>FOCUS</small></th>';
   html+='</tr></thead><tbody>';
 
   /* a = base score, c = compare-cycle score (only when comparing) */
-  function lvlCell(a,name,c){
+  function catLbl(c){return CAT_META[c].lb;}   /* the English sentence, as used in the headers */
+  function lvlCell(a,name,c,cls){
     var dl=cmpOn?sovDeltaHTML(a,c):'';
     var ct=cmpOn?' | รอบเปรียบเทียบ: '+(c?scaleScore(c).toFixed(2):'ไม่มีข้อมูล'):'';
-    if(!a)return '<td title="'+name+': ไม่มีข้อมูล'+ct+'">\u2013'+dl+'</td>';
+    if(!a)return '<td class="'+(cls||'')+'" title="'+name+': ไม่มีข้อมูล'+ct+'">\u2013'+dl+'</td>';
     var l=s2l(a);var sc=scaleScore(a).toFixed(2);
-    return '<td title="'+name+': '+sc+' ('+l.l+' \u2013 '+RNAME[l.l]+')'+ct+'"><span class="rb-inl" style="background:'+RCOL[l.l]+';font-size:10px">'+l.l+'</span><div class="sov-num">'+sc+'</div>'+dl+'</td>';
+    return '<td class="'+(cls||'')+'" title="'+name+': '+sc+' ('+l.l+' \u2013 '+RNAME[l.l]+')'+ct+'"><span class="rb-inl" style="background:'+RCOL[l.l]+';font-size:10px">'+l.l+'</span><div class="sov-num">'+sc+'</div>'+dl+'</td>';
   }
-  function totCell(a,c){
+  function totCell(a,c,cls){
     var dl=cmpOn?sovDeltaHTML(a,c):'';
     var cl=cmpOn&&c?'<div class="sov-num" style="font-weight:500;color:var(--t2)">เทียบ '+scaleScore(c).toFixed(2)+'</div>':'';
-    if(!a)return '<td>\u2013'+dl+cl+'</td>';
+    if(!a)return '<td class="'+(cls||'')+'">\u2013'+dl+cl+'</td>';
     var l=s2l(a);
-    return '<td><b style="color:'+l.c+'">'+scaleScore(a).toFixed(2)+'</b><div class="sov-lvl" style="color:'+l.c+'">'+l.l+' \u2013 '+RNAME[l.l]+'</div>'+dl+cl+'</td>';
+    return '<td class="'+(cls||'')+'"><b style="color:'+l.c+'">'+scaleScore(a).toFixed(2)+'</b><div class="sov-lvl" style="color:'+l.c+'">'+l.l+' \u2013 '+RNAME[l.l]+'</div>'+dl+cl+'</td>';
   }
 
   /* ── summary row, always the first row: average of everything currently listed ──
@@ -9764,11 +9789,11 @@ function scoreOverviewSection(ctx){
     html+='<tr class="sov-dept-row"><td><div style="font-size:12px;font-weight:800;color:var(--t0)">'+sumTitle+'</div>'
       +'<div style="font-size:10px;color:var(--t1);line-height:1.4">'+sovEsc(scopeLbl)+(fsum?' \u00B7 '+sovEsc(fsum):'')+'</div>'
       +'<div style="font-size:9px;color:var(--t2)">เฉลี่ยจาก '+tot.nData+' คน (แสดง '+tot.n+' คน)</div></td>';
-    html+='<td><span style="font-size:9px;color:var(--t2)">เฉลี่ย</span></td>';
-    tot.cat.forEach(function(a,i){html+=lvlCell(a,sumTitle+' \u2013 '+CATS[i],totC&&totC.cat[i]);});
-    html+=totCell(tot.sw,totC&&totC.sw);
-    tot.foc.forEach(function(a,i){html+=lvlCell(a,sumTitle+' \u2013 '+fkeys[i]+' ('+FDEF[fkeys[i]].nm+')',totC&&totC.foc[i]);});
-    html+=totCell(tot.focT,totC&&totC.focT);
+    html+='<td class="sov-c-rank"><span style="font-size:9px;color:var(--t2)">เฉลี่ย</span></td>';
+    tot.cat.forEach(function(a,i){html+=lvlCell(a,sumTitle+' \u2013 '+catLbl(CATS[i]),totC&&totC.cat[i],'sov-c-sw');});
+    html+=totCell(tot.sw,totC&&totC.sw,'sov-c-sw');
+    tot.foc.forEach(function(a,i){html+=lvlCell(a,sumTitle+' \u2013 '+fkeys[i]+' ('+FDEF[fkeys[i]].nm+')',totC&&totC.foc[i],'sov-c-foc');});
+    html+=totCell(tot.focT,totC&&totC.focT,'sov-c-foc');
     if(evalCol)html+='<td>\u2013</td>';
     html+='</tr>';
   }
@@ -9783,12 +9808,12 @@ function scoreOverviewSection(ctx){
         +'<div style="font-size:11px;font-weight:700;color:var(--t0)"><b>'+sovEsc(u.name)+'</b> <span style="font-size:10px;color:var(--pb)">\u203A</span></div>'
         +(u.sub?'<div style="font-size:9px;color:var(--t2)">'+sovEsc(u.sub)+'</div>':'')
         +'<div style="font-size:9px;color:var(--t2)">'+a.n+' คน \u00B7 มีคะแนน '+a.nData+' คน</div></button></td>';
-      html+='<td><span style="font-size:9px;color:var(--t2)">#'+(ui+1)+'</span></td>';
+      html+='<td class="sov-c-rank"><span style="font-size:9px;color:var(--t2)">#'+(ui+1)+'</span></td>';
       var ac=u.aggC;
-      a.cat.forEach(function(v,i){html+=lvlCell(v,u.name+' \u2013 '+CATS[i],ac&&ac.cat[i]);});
-      html+=totCell(a.sw,ac&&ac.sw);
-      a.foc.forEach(function(v,i){html+=lvlCell(v,u.name+' \u2013 '+fkeys[i]+' ('+FDEF[fkeys[i]].nm+')',ac&&ac.foc[i]);});
-      html+=totCell(a.focT,ac&&ac.focT);
+      a.cat.forEach(function(v,i){html+=lvlCell(v,u.name+' \u2013 '+catLbl(CATS[i]),ac&&ac.cat[i],'sov-c-sw');});
+      html+=totCell(a.sw,ac&&ac.sw,'sov-c-sw');
+      a.foc.forEach(function(v,i){html+=lvlCell(v,u.name+' \u2013 '+fkeys[i]+' ('+FDEF[fkeys[i]].nm+')',ac&&ac.foc[i],'sov-c-foc');});
+      html+=totCell(a.focT,ac&&ac.focT,'sov-c-foc');
       if(evalCol)html+='<td>\u2013</td>';
       html+='</tr>';
     });
@@ -9815,11 +9840,11 @@ function scoreOverviewSection(ctx){
         +'<div><div style="font-size:11px;font-weight:700;color:var(--t0)">'+p.name+' <span style="font-size:9px;color:var(--t2)">('+p.nick+')</span></div>'
         +'<div style="font-size:9px;color:var(--t2)">'+dispEmpId(p.empId)+' \u00B7 '+(p.dept||p.div)+'</div>'
         +(sovSelfOnly&&!pr.ovAll?'<div style="font-size:9px;color:var(--L);font-weight:700">ยังไม่มีคะแนนประเมินตนเองในฐานข้อมูล</div>':'')+'</div></div></td>';
-      html+='<td><span style="font-size:9px;color:var(--t2)">#'+roleRank+'</span></td>';
-      pr.pcAs.forEach(function(a,i){html+=lvlCell(a,CATS[i],pc&&pc.pcAs[i]);});
-      html+=totCell(pr.swM,pc&&pc.swM);
-      pr.pfAs.forEach(function(a,i){html+=lvlCell(a,fkeys[i]+' ('+FDEF[fkeys[i]].nm+')',pc&&pc.pfAs[i]);});
-      html+=totCell(pr.focM,pc&&pc.focM);
+      html+='<td class="sov-c-rank"><span style="font-size:9px;color:var(--t2)">#'+roleRank+'</span></td>';
+      pr.pcAs.forEach(function(a,i){html+=lvlCell(a,catLbl(CATS[i]),pc&&pc.pcAs[i],'sov-c-sw');});
+      html+=totCell(pr.swM,pc&&pc.swM,'sov-c-sw');
+      pr.pfAs.forEach(function(a,i){html+=lvlCell(a,fkeys[i]+' ('+FDEF[fkeys[i]].nm+')',pc&&pc.pfAs[i],'sov-c-foc');});
+      html+=totCell(pr.focM,pc&&pc.focM,'sov-c-foc');
       if(evalCol)html+='<td><span style="font-size:11px;font-weight:700;color:'+(pr.nEval?'var(--t0)':'var(--t2)')+'">'+(pr.nEval||'\u2013')+'</span></td>';
       html+='</tr>';
     });
@@ -9838,7 +9863,7 @@ function openDrill(eid,name,hlCat){
   h('drtitle').textContent=name+' \u2014 รายละเอียดคะแนน';
   h('drsub').textContent=p.pos+' \u00B7 '+p.role+' \u00B7 '+p.empId;
   var levels=[{lb:'ระดับปฏิบัติการ',cl:'#1D9E75',rng:[0.45,0.95]},{lb:'ผู้บริหารระดับกลาง',cl:'#185FA5',rng:[0.5,1.0]},{lb:'ผู้บริหารระดับสูง',cl:'#534AB7',rng:[0.55,1.0]}];
-  var html='<div style="margin-bottom:12px"><div style="font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">'+icon('star',16)+' คะแนน Singhaway Values</div>';
+  var html='<div style="margin-bottom:12px"><div style="font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">'+icon('star',16)+' คะแนน Singhaway</div>';
   CATS.forEach(function(cat){
     var m=CAT_META[cat];var isHL=cat===hlCat;
     html+='<div style="margin-bottom:10px'+(isHL?';background:var(--tlt);border-radius:var(--r);padding:8px':'')+'">';
