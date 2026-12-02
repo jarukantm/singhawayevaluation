@@ -900,18 +900,30 @@ button,input,select{font-family:var(--fb)}
 .sov-cmpbar small{font-size:10px;color:var(--t1)}
 .sov-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px;font-size:10px;color:var(--t1)}
 @media(max-width:680px){.sov-flbl{min-width:100%}.sov-sel select{min-width:130px}.sov-filters{padding:9px 10px}}
-/* Mobile-only Hide/Unhide of อันดับ + Singhaway + FOCUS. Screen media only, so print/PDF is never affected. */
-.sov-colbtn,.sov-hidbadge{display:none}
-.sov-colbtn{align-items:center;gap:6px;padding:6px 12px;font-size:11px;font-weight:700;border:1.5px solid var(--b1);border-radius:var(--r);background:var(--s0);color:var(--t1);cursor:pointer;transition:.12s}
-.sov-colbtn.on{background:var(--pb);border-color:var(--pb);color:#fff;flex:1 1 100%;justify-content:center;padding:9px 12px}
-.sov-hidbadge{align-items:center;gap:4px;margin:4px 0 0;padding:3px 8px;font-size:9px;font-weight:700;border:1.5px dashed var(--pb);border-radius:99px;background:rgba(13,110,231,.08);color:var(--pb);cursor:pointer}
+/* Mobile-only Hide (a small button inside each column's own header cell) and Unhide (a bar above the table that
+   exists only while something is hidden). One switch per column group: อันดับ / Singhaway / FOCUS.
+   Screen media only, so print/PDF is never affected. */
+.sov-thhide,.sov-unhide{display:none}
+.sov-thhide{position:relative;align-items:center;justify-content:center;flex:none;width:18px;height:18px;padding:0;border:none;border-radius:50%;background:rgba(255,255,255,.3);color:#fff;cursor:pointer;vertical-align:middle;margin:-3px 0 -3px 6px}
+.sov-thhide::before{content:'';position:absolute;inset:-9px}   /* the visible dot is small; the touch target is ~36px and overlaps nothing else */
+.sov-thhide svg{width:11px;height:11px;pointer-events:none}
+.sov-tbl th.sov-c-rank .sov-thhide{display:none;margin:4px auto 0;width:22px;height:22px;background:rgba(13,110,231,.12);color:var(--pb)}
+.sov-unhide{align-items:center;flex-wrap:wrap;gap:6px;flex:1 1 100%;padding:7px 10px;background:rgba(13,110,231,.07);border:1.5px dashed var(--pb);border-radius:var(--r)}
+.sov-unhide-lbl{font-size:10px;font-weight:700;color:var(--pb);margin-right:2px}
+.sov-unhide-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;font-size:11px;font-weight:700;border:none;border-radius:99px;background:var(--pb);color:#fff;cursor:pointer}
+.sov-colall{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;font-size:11px;font-weight:700;border:none;background:transparent;color:var(--pb);text-decoration:underline;cursor:pointer}
 @media screen and (max-width:768px){
-  .sov-colbtn{display:inline-flex}
-  .sov-tbl.sov-hide .sov-c-rank,.sov-tbl.sov-hide .sov-c-sw,.sov-tbl.sov-hide .sov-c-foc{display:none}
-  .sov-tbl.sov-hide{min-width:0}   /* the base style forces 680px, which would keep 2 columns stretched wider than the phone */
-  .sov-tbl.sov-hide .sov-hidbadge{display:flex;width:max-content;max-width:100%}   /* on its own line under "พนักงาน" */
+  .sov-thhide{display:inline-flex}
+  .sov-tbl th.sov-c-rank .sov-thhide{display:flex}
+  .sov-unhide{display:flex}
+  .sov-tbl th.sov-grp{text-align:left;padding-left:10px}   /* wide group headers: label + Hide button at the group's left edge, so the button shows as soon as the group scrolls into view */
+  .sov-tbl.sov-hide-rank .sov-c-rank,.sov-tbl.sov-hide-sw .sov-c-sw,.sov-tbl.sov-hide-foc .sov-c-foc{display:none}
+  .sov-tbl.sov-hide-any{min-width:0}   /* the base style forces 680px, which would keep the remaining columns stretched wider than the phone */
 }
-body.printing-dash .sov-tbl.sov-hide .sov-c-rank,body.printing-dash .sov-tbl.sov-hide .sov-c-sw,body.printing-dash .sov-tbl.sov-hide .sov-c-foc{display:table-cell!important}
+body.printing-dash .sov-tbl.sov-hide-rank .sov-c-rank,body.printing-dash .sov-tbl.sov-hide-sw .sov-c-sw,body.printing-dash .sov-tbl.sov-hide-foc .sov-c-foc{display:table-cell!important}
+.sov-mockbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;background:rgba(186,117,23,.1);border:1.5px dashed #BA7517;border-radius:var(--rl);font-size:12px;line-height:1.6;color:var(--t0)}
+.sov-mockbar.off{background:var(--s1);border-color:var(--b1);color:var(--t1)}
+.sov-mockbar .btn{font-size:11px;padding:5px 12px;white-space:nowrap}
 .sov-tbl .lv-k td{background:rgba(13,110,231,.03)}
 .sov-tbl .lv-p td{background:var(--s0)}
 .sov-lv{display:inline-block;padding:2px 8px;border-radius:5px;font-size:9px;font-weight:700;color:#fff}
@@ -8041,10 +8053,11 @@ var sovOrg={g:'',d:'',t:''};             /* group / division / department ('__no
 var sovView='person';                    /* 'person' | 'unit' */
 var sovToastPending=false;               /* set by a user action; consumed by the next render */
 var SOV_NONE='__none__';
-/* Mobile column hiding: อันดับ + Singhaway group + FOCUS group. Default = shown (false). The flag lives here,
-   not in the DOM, so a filter / round / search change that rebuilds the table keeps it. The CSS that actually
-   hides the columns only applies on screens <= 768px (and never in print), so desktop and PDF are untouched. */
-var sovColsHidden=false;
+/* Mobile column hiding -- three independent switches (default = shown): อันดับ, the Singhaway group and the
+   FOCUS group. They live here, not in the DOM, so a filter / round / search change that rebuilds the table
+   keeps them. The CSS that actually hides the columns only applies on screens <= 768px (and never in print),
+   so desktop and the PDF export are untouched. */
+var sovHideRank=false,sovHideSinghaway=false,sovHideFocus=false;
 function sovRelActive(){return SOV_REL_KEYS.some(function(k){return sovRelSel[k];});}
 function sovLvlActive(){return !!(sovLvlSel.p||sovLvlSel.k||sovLvlSel.s);}
 function sovRelMode(){return sovSelfOnly||sovRelActive()||sovLvlActive();} /* scores come from per-evaluator data */
@@ -8058,6 +8071,7 @@ function sovEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/
    turns such a mode on (forced), at most once a minute while it stays on (passive), or on demand. */
 var _sovLastRefresh=0,_sovRefreshing=false,_sovLoadedAt=null,_sovLastOk=null;
 function sovEnsureFresh(force){
+  if(sovMockOn())return;            /* demo data: nothing to fetch */
   var now=Date.now();
   if(SimDB._loading||_sovRefreshing)return;
   if(now-_sovLastRefresh<(force?5000:60000))return;
@@ -8071,6 +8085,7 @@ function sovEnsureFresh(force){
 }
 function sovRefreshNow(){_sovLastRefresh=0;sovEnsureFresh(true);renderDash();}
 function sovStatusHTML(){
+  if(sovMockOn())return '<div class="sov-status"><span>แหล่งข้อมูล: ข้อมูลตัวอย่าง (Mockup) \u2014 ไม่ได้อ่านจาก Google Sheets</span></div>';
   var st;
   if(SimDB._loading||_sovRefreshing)st='กำลังโหลดข้อมูลจากฐานข้อมูล…';
   else if(_sovLastOk===false)st='<span style="color:var(--I);font-weight:700">โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ'+(SimDB._lastError?' ('+sovEsc(String(SimDB._lastError).slice(0,120))+')':'')+' \u2014 ข้อมูลที่แสดงอาจไม่ครบ</span>';
@@ -8094,7 +8109,7 @@ function sovSetOrg(level,val){
   sovToastPending=true;renderDash();
 }
 function sovResetFilters(){
-  sovColsHidden=false;
+  sovHideRank=false;sovHideSinghaway=false;sovHideFocus=false;
   sovSelfOnly=false;
   SOV_REL_KEYS.forEach(function(k){sovRelSel[k]=false;});
   sovLvlSel={p:false,k:false,s:false};
@@ -8122,12 +8137,44 @@ function sovDrillEl(el){
   else {sovOrg={g:g,d:d,t:t};sovView='person';}
   sovToastPending=true;renderDash();
 }
-function sovToggleCols(){sovColsHidden=!sovColsHidden;renderDash();}
-var SOV_EYE_OFF='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-function sovColBtnHTML(){
-  var hid=sovColsHidden;
-  return '<button type="button" class="sov-colbtn sov-noprint'+(hid?' on':'')+'" onclick="sovToggleCols()" aria-pressed="'+(hid?'true':'false')+'" title="'+(hid?'แสดงคอลัมน์ที่ซ่อนไว้กลับมา (Unhide)':'ซ่อนคอลัมน์ที่ไม่จำเป็นเพื่อให้ตารางพอดีหน้าจอ (Hide)')+'">'
-    +(hid?icon('eye',14):SOV_EYE_OFF)+'<span>'+(hid?'แสดงคอลัมน์ อันดับ / Singhaway / FOCUS':'ซ่อนคอลัมน์ อันดับ / Singhaway / FOCUS')+'</span></button>';
+var SOV_COLS=[['rank','อันดับ'],['sw','Singhaway'],['foc','FOCUS']];
+function sovIsColHidden(k){return k==='rank'?sovHideRank:(k==='sw'?sovHideSinghaway:sovHideFocus);}
+function sovHiddenColCount(){return (sovHideRank?1:0)+(sovHideSinghaway?1:0)+(sovHideFocus?1:0);}
+function sovToggleCol(k){
+  if(k==='rank')sovHideRank=!sovHideRank;
+  else if(k==='sw')sovHideSinghaway=!sovHideSinghaway;
+  else if(k==='foc')sovHideFocus=!sovHideFocus;
+  else return;
+  renderDash();
+}
+function sovShowAllCols(){sovHideRank=false;sovHideSinghaway=false;sovHideFocus=false;renderDash();}
+/* classes the table carries so the CSS can hide each group on its own */
+function sovHideClasses(){
+  var c=[];
+  if(sovHideRank)c.push('sov-hide-rank');
+  if(sovHideSinghaway)c.push('sov-hide-sw');
+  if(sovHideFocus)c.push('sov-hide-foc');
+  if(c.length)c.push('sov-hide-any');
+  return c.length?' '+c.join(' '):'';
+}
+var SOV_EYE_OFF='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+/* Hide button that sits INSIDE a column's own header cell (<th>). Phones only (CSS). stopPropagation so a future
+   click/sort handler on the header cell can never fire from it. */
+function sovThHideBtn(k){
+  var nm=(SOV_COLS.filter(function(c){return c[0]===k;})[0]||[k,k])[1];
+  return '<button type="button" class="sov-thhide sov-noprint" onclick="event.stopPropagation();sovToggleCol(\''+k+'\')" aria-label="ซ่อนคอลัมน์ '+nm+'" title="ซ่อนคอลัมน์ '+nm+'">'+SOV_EYE_OFF+'</button>';
+}
+/* Unhide bar above the table, same place as before. It exists only while at least one column is hidden and
+   offers a button for exactly the hidden columns (+ "แสดงทั้งหมด" when more than one). Phones only (CSS). */
+function sovUnhideBarHTML(){
+  var hidden=SOV_COLS.filter(function(c){return sovIsColHidden(c[0]);});
+  if(!hidden.length)return '';
+  var html='<div class="sov-unhide sov-noprint" role="group" aria-label="คอลัมน์ที่ซ่อนอยู่"><span class="sov-unhide-lbl">ซ่อนอยู่</span>';
+  hidden.forEach(function(c){
+    html+='<button type="button" class="sov-unhide-btn" data-col="'+c[0]+'" onclick="sovToggleCol(\''+c[0]+'\')" aria-label="แสดงคอลัมน์ '+c[1]+'" title="แสดงคอลัมน์ '+c[1]+' กลับมา">'+icon('eye',13)+'<span>แสดง '+c[1]+'</span></button>';
+  });
+  if(hidden.length>1)html+='<button type="button" class="sov-colall" onclick="sovShowAllCols()">'+icon('eye',13)+' แสดงทั้งหมด</button>';
+  return html+'</div>';
 }
 function sovMaybeToast(isEmpty,msg){
   if(!sovToastPending)return;
@@ -8365,7 +8412,7 @@ function sovBuildRelIndex(roundLbl,includeLive,diag){
       put(ed,{evId:ev,evRole:(sovEmp(ev)||{}).role||getEvalRole(ev),scores:sc,isSelf:ev===ed});
     });
   }catch(e){console.error('sovBuildRelIndex: SimDB read failed',e);}
-  if(includeLive&&CU){
+  if(includeLive&&CU&&!sovMockOn()){
     var live={};
     Object.keys(othSc||{}).forEach(function(k){
       var v=othSc[k];if(!v||!RVAL[v])return;
@@ -8440,7 +8487,7 @@ function sovShapeForPerson(roundId,empId){
   return {overall:sovAvgRel(recs,CRITERIA),byCat:byCat,byFocus:byFocus,byCriterion:byCriterion,n:recs.length};
 }
 function sovMyScore(roundId,filter){
-  if(sovRelMode()&&CU){var s=sovShapeForPerson(roundId,CU.empId);if(s)return s;}
+  if((sovRelMode()||sovMockOn())&&CU){var s=sovShapeForPerson(roundId,CU.empId);if(s)return s;}
   return getRoundScoreFor(roundId,CU.empId,filter);
 }
 /* does the logged-in person have any score for this round under the active evaluator filters? */
@@ -8517,6 +8564,179 @@ function sovLegendHTML(){
   html+='<span class="sov-legend-i"><span class="rb-inl" style="background:'+RCOL.I+';font-size:10px">I</span>'+RNAME.I+' <span style="color:var(--t2)">&lt; '+scaleScore(0.55).toFixed(2)+'</span></span>';
   html+='<span style="color:var(--t2)">(เต็ม '+scaleScore(5).toFixed(2)+')</span></div>';
   return html;
+}
+/* ══ MOCK DATA (demo) ══ for the account of คุณธีรวัฒน์ (EMP212, username teerawat)
+ * ENABLE_MOCK_DATA is the master switch; SOV_MOCK_EMP_IDS says WHO sees it (everyone else never does).
+ * While it is on for that person, SimDB.allRows()/rowsForRound() return generated rows INSTEAD of the real
+ * Sheet rows (so real and made-up numbers are never blended), every screen that reads the sheet shows the
+ * demo (overview table, the "my results" cards and charts, round comparison, feedback wall), and:
+ *   - nothing is written anywhere: the real cache (SimDB._cache) is not touched and a Save only ever posts
+ *     rows built from the logged-in person's own live scores, never these;
+ *   - the person's own unsaved scores are not mixed in.
+ * The person can switch it off/on from the yellow bar at the top of the dashboard (remembered per browser in
+ * localStorage 'sf_mock_on'). Rows are rebuilt deterministically from the live roster and reporting lines, so
+ * they always match the org structure. Two rounds are produced: the current one and the one before it. */
+var ENABLE_MOCK_DATA=true;
+var SOV_MOCK_EMP_IDS=['EMP212'];
+var _sovMockCache=null,_sovMockHooked=false;
+function sovMockEligible(){return !!(CU&&SOV_MOCK_EMP_IDS.indexOf(CU.empId)>=0);}
+function sovMockOn(){
+  if(!ENABLE_MOCK_DATA||!sovMockEligible())return false;
+  var v=null;try{v=localStorage.getItem('sf_mock_on');}catch(e){}
+  return v!=='0';
+}
+function sovToggleMock(){
+  var on=sovMockOn();
+  try{localStorage.setItem('sf_mock_on',on?'0':'1');}catch(e){}
+  _sovMockCache=null;
+  renderDash();
+}
+function sovMockBannerHTML(){
+  sovInstallMockHooks();
+  if(!ENABLE_MOCK_DATA||!sovMockEligible())return '';
+  if(sovMockOn()){
+    return '<div class="sov-mockbar"><span><b>โหมดข้อมูลตัวอย่าง (Mockup)</b> ตัวเลข คะแนน และข้อเสนอแนะในหน้านี้เป็นข้อมูลสมมติ แสดงแทนข้อมูลจริง ไม่ได้อ่านหรือเขียน Google Sheets</span>'
+      +'<button type="button" class="btn" onclick="sovToggleMock()">ปิดข้อมูลตัวอย่าง</button></div>';
+  }
+  return '<div class="sov-mockbar off"><span>ข้อมูลตัวอย่างปิดอยู่ กำลังแสดงข้อมูลจริง</span><button type="button" class="btn" onclick="sovToggleMock()">เปิดข้อมูลตัวอย่าง</button></div>';
+}
+/* SimDB does not exist yet when this file's top level runs, so the hooks go in on the first dashboard render */
+function sovInstallMockHooks(){
+  if(_sovMockHooked||typeof SimDB==='undefined')return;
+  _sovMockHooked=true;
+  var realAll=SimDB.allRows,realRound=SimDB.rowsForRound;
+  SimDB.allRows=function(){return sovMockOn()?sovMockRows():realAll.call(SimDB);};
+  SimDB.rowsForRound=function(l){return sovMockOn()?sovMockRows().filter(function(r){return r['รอบการประเมิน']===l;}):realRound.call(SimDB,l);};
+}
+
+/* ── tiny deterministic random source ── */
+function sovHash(s){var h=2166136261;s=String(s);for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function sovRng(seed){var a=sovHash(seed);return function(){a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+function sovGauss(r){var u=0;while(u===0)u=r();var v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function sovPick(arr,n,r){var a=arr.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(r()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a.slice(0,n);}
+
+/* ── Thai comments, by Singhaway category (CATS order) or FOCUS letter; p = praise, s = suggestion, n = concern ── */
+var SOV_MOCK_TXT={
+  cat:[
+    {p:['ดูแลและรับฟังทีมงานเหมือนคนในครอบครัว เปิดโอกาสให้ทุกคนได้แสดงความเห็น','ช่วยประสานงานข้ามหน่วยงานด้วยท่าทีเป็นกันเอง ทำให้งานของทีมราบรื่น'],
+     s:['ควรแบ่งปันความคืบหน้าของงานกับทีมให้ทั่วถึงมากขึ้น เพื่อให้ทุกคนเห็นภาพเดียวกัน','อยากให้มีเวลาพบปะทีมแบบไม่เป็นทางการมากขึ้นเพื่อสร้างความใกล้ชิด'],
+     n:['บางช่วงข้อมูลไปถึงทีมไม่ทันเวลา ทำให้ผู้ปฏิบัติงานต้องรอคำตอบ ขอให้ปรับวิธีสื่อสาร','บางครั้งการมอบหมายงานไม่ชัดเจน ทีมจึงไม่แน่ใจว่าใครรับผิดชอบส่วนไหน']},
+    {p:['กล้าตัดสินใจในสถานการณ์ที่ไม่แน่นอนและรับผิดชอบผลลัพธ์ที่ตามมา','กล้านำเสนอแนวทางใหม่ต่อผู้บริหารอย่างมีเหตุผลและข้อมูลสนับสนุน'],
+     s:['ควรกล้าเสนอความเห็นที่แตกต่างในที่ประชุมให้มากขึ้น','อยากเห็นการทดลองวิธีทำงานใหม่ในโครงการขนาดเล็กก่อนขยายผล'],
+     n:['ยังลังเลต่อการตัดสินใจเรื่องสำคัญ ทำให้งานล่าช้าและทีมต้องรอ','มักเลี่ยงการยกประเด็นที่ยากขึ้นที่ประชุม ปัญหาจึงถูกเลื่อนออกไป']},
+    {p:['ใส่ใจรายละเอียดและมาตรฐานงานสูง ส่งมอบงานตรงตามข้อกำหนดทุกครั้ง','วางระบบตรวจสอบคุณภาพที่ชัดเจน ลดงานแก้ไขซ้ำได้จริง'],
+     s:['ควรเพิ่มขั้นตอนตรวจทานงานก่อนส่งมอบเพื่อลดการแก้ไขภายหลัง','อยากให้สรุปบทเรียนหลังจบโครงการและนำมาปรับมาตรฐานงาน'],
+     n:['พบข้อผิดพลาดซ้ำในเอกสารรายงานหลายครั้ง ขอให้จัดทำเช็กลิสต์ตรวจสอบก่อนส่ง','คุณภาพงานบางชิ้นต่ำกว่าข้อกำหนด ทำให้ต้องแก้ไขหลายรอบ']},
+    {p:['สร้างบรรยากาศการทำงานที่เป็นบวก ทีมอยากมาทำงานและกล้าพูดคุยกัน','ให้ความสำคัญกับความเป็นอยู่ของทีมและแสดงความขอบคุณอย่างสม่ำเสมอ'],
+     s:['ควรสังเกตภาระงานของทีมและกระจายงานให้สมดุลมากขึ้น','อยากให้มีกิจกรรมสร้างความสัมพันธ์ในทีมเป็นระยะ'],
+     n:['ช่วงโครงการเร่งด่วนทีมรู้สึกเหนื่อยล้า อยากให้จัดสมดุลงานและเวลาพักให้ดีขึ้น','ภาระงานล้นมือในบางช่วงและยังไม่เห็นการปรับ ทำให้ขวัญกำลังใจลดลง']}
+  ],
+  foc:{
+    F:{p:['ตอบสนองต่อคำขอและแก้ปัญหาเฉพาะหน้าได้รวดเร็ว','ตัดสินใจเร็วและกระจายงานได้ทันเวลา'],s:['บางงานใช้เวลานานกว่าที่ควร ควรวางแผนเวลาให้กระชับขึ้น'],n:['งานหลายชิ้นส่งล่าช้ากว่ากำหนด ควรแจ้งความเสี่ยงล่วงหน้า']},
+    O:{p:['รับผิดชอบงานตั้งแต่ต้นจนจบ ไม่ปัดภาระให้ผู้อื่น','ติดตามงานจนปิดจบและรายงานผลอย่างครบถ้วน'],s:['ควรติดตามงานที่มอบหมายให้ปิดจบครบถ้วนมากขึ้น'],n:['มีงานค้างหลายรายการโดยไม่มีผู้รับผิดชอบชัดเจน ขอให้กำหนดเจ้าของงานให้ครบ']},
+    C:{p:['รักษาคำมั่นสัญญา ส่งมอบตามกำหนดและเชื่อถือได้','ทุ่มเทให้เป้าหมายร่วมกันของหน่วยงานอย่างสม่ำเสมอ'],s:['ควรสื่อสารให้ชัดเมื่อไม่สามารถทำตามที่รับปากได้'],n:['รับปากแล้วทำไม่ทันหลายครั้ง ส่งผลต่อแผนงานของหน่วยงานอื่น']},
+    U:{p:['ประสานทีมข้ามหน่วยงานได้ดีและเปิดรับความเห็นของทุกฝ่าย','สร้างความร่วมมือที่ทำให้งานข้ามฝ่ายเดินหน้าได้เร็ว'],s:['ควรทำงานร่วมกับหน่วยงานอื่นอย่างใกล้ชิดมากขึ้นตั้งแต่ต้นโครงการ'],n:['ยังมีความเข้าใจไม่ตรงกันระหว่างหน่วยงาน ควรจัดประชุมประสานงานเป็นประจำ']},
+    S:{p:['มุ่งมั่นและอดทนต่อแรงกดดัน ไม่ท้อเมื่อเจออุปสรรค','เป็นหลักให้ทีมในช่วงวิกฤตและช่วยให้งานเดินต่อได้'],s:['ควรรักษาพลังของทีมด้วยการแบ่งงานใหญ่เป็นเป้าหมายย่อย'],n:['เมื่อเจอแรงกดดันสูงมักเริ่มหมดแรงและส่งผลต่อทีม ขอให้หาวิธีรับมือที่ดีขึ้น']}
+  }
+};
+function sovMockReason(c,letter,r){
+  var sent=(letter==='E'||letter==='G')?'p':(letter==='S'?'s':'n');
+  var pool;
+  if(r()<0.5){var ci=CATS.indexOf(c.cat);pool=(SOV_MOCK_TXT.cat[ci>=0?ci:0]||SOV_MOCK_TXT.cat[0])[sent];}
+  else{pool=(SOV_MOCK_TXT.foc[c.foc]||SOV_MOCK_TXT.foc.U)[sent];}
+  var txt=pool[Math.floor(r()*pool.length)];
+  return letter==='E'?'โดดเด่นมาก '+txt:txt;   /* E and G share the praise pool; the lead-in keeps their wording apart */
+}
+
+/* ── latent profile of a person: what they are "really" like, fixed per person ── */
+function sovMockProfile(P){
+  var r=sovRng('lat|'+P.empId);
+  var pr={base:3.05+r()*1.2,cat:[],foc:{},crit:{},drift:[],shift:(r()-.4)*.5};
+  CATS.forEach(function(c,i){pr.cat[i]=(r()-.5)*.9;pr.drift[i]=(r()-.45)*.9;});
+  Object.keys(FDEF).forEach(function(f){pr.foc[f]=(r()-.5)*.8;});
+  CRITERIA.forEach(function(c){var x=sovGauss(r)*.28;if(r()<.07)x-=.95;pr.crit[c.id]=x;});
+  if(P.empId==='EMP212'){          /* strong on courage + quality + ownership, weak on happiness + united; improving on family/courage, slipping on happiness */
+    pr.base=3.85;pr.cat=[.1,.85,.6,-.75];pr.drift=[.35,.5,-.15,-.45];pr.shift=.1;
+    pr.foc={F:.35,O:.6,C:.2,U:-.95,S:-.05};
+  }
+  return pr;
+}
+var SOV_MOCK_REL_BIAS={'self':.45,'N+1':-.05,'N+2':.1,'N':0,'N-1':.15,'N-2':.2,'x':0};
+function sovMockLetter(v){return v>=4.45?'E':(v>=3.45?'G':(v>=2.45?'S':(v>=1.45?'L':'I')));}
+
+/* who evaluates P: direct supervisors (N+1), their supervisors (N+2), direct reports (N-1), reports' reports (N-2),
+   same-level colleagues (N) and one colleague from another level (x) -- chosen from the real reporting lines */
+function sovMockEvaluators(P,cyc){
+  var r=sovRng('ev|'+P.empId),used={},out=[];
+  function add(E,rel){if(!E||E.empId===P.empId||used[E.empId])return;used[E.empId]=1;out.push({E:E,rel:rel});}
+  sovBosses(P,cyc).slice(0,2).forEach(function(e){add(e,'N+1');});
+  sovBosses2(P,cyc).slice(0,2).forEach(function(e){add(e,'N+2');});
+  sovPick(ALL_EMP.filter(function(e){return sovHasEmp(sovBosses(e,cyc),P.empId);}),5,r).forEach(function(e){add(e,'N-1');});
+  sovPick(ALL_EMP.filter(function(e){return sovHasEmp(sovBosses2(e,cyc),P.empId);}),2,r).forEach(function(e){add(e,'N-2');});
+  var rank=sovLvlRank(P.role);
+  var peers=ALL_EMP.filter(function(e){
+    if(e.empId===P.empId||used[e.empId]||sovLvlRank(e.role)!==rank)return false;
+    if(rank===2)return true;                                  /* ส: any other ส (also other groups) */
+    if(rank===1)return e.div===P.div;                         /* ก: same ฝ่าย */
+    return e.div===P.div&&(e.dept||'')===(P.dept||'');        /* ป: same แผนก */
+  });
+  sovPick(peers,3,r).forEach(function(e){add(e,'N');});
+  var lateral=ALL_EMP.filter(function(e){return !used[e.empId]&&e.empId!==P.empId&&e.div===P.div&&sovLvlRank(e.role)!==rank;});
+  sovPick(lateral,1,r).forEach(function(e){add(e,'x');});
+  return out;
+}
+
+function sovMockRows(){
+  if(!CU)return [];
+  var rounds=allSelectableRounds().slice(0,2);
+  var key=CU.empId+'|'+rounds.map(function(x){return x.label;}).join('|')+'|'+ALL_EMP.length;
+  if(_sovMockCache&&_sovMockCache.key===key)return _sovMockCache.rows;
+  var rows=[];
+  try{
+    var cycles=rounds.map(function(info){return sovMakeCycle(info,false);});
+    var people=sovScopePeople().slice();
+    if(!people.some(function(p){return p.empId===CU.empId;})){var me=sovEmp(CU.empId);if(me)people.push(me);}
+    var cols=CRITERIA.map(function(c){return {c:c,label:buildDbColumnLabel(c.id)};});
+    rounds.forEach(function(info,k){
+      var ce=((info.year||currentRound.year||2569)-543);          /* Buddhist year -> calendar year */
+      people.forEach(function(P){
+        var prof=sovMockProfile(P);
+        var evs=sovMockEvaluators(P,cycles[0]);
+        var list=[],rs=sovRng('self|'+P.empId+'|'+k);
+        if(P.empId===CU.empId||rs()<(k?.84:.92))list.push({E:P,rel:'self'});
+        var any=false;
+        evs.forEach(function(x,i){
+          var rp=sovRng('pres|'+P.empId+'|'+x.E.empId+'|'+k);
+          if(x.E.empId===CU.empId||rp()<(k?.78:.93)||(!any&&i===evs.length-1)){list.push(x);any=true;}
+        });
+        list.forEach(function(x,i){
+          var E=x.E,self=x.rel==='self';
+          var re=sovRng('row|'+P.empId+'|'+E.empId+'|'+k);
+          var evBias=(sovRng('bias|'+E.empId)()-.5)*.6;
+          var focus=(P.empId===CU.empId||E.empId===CU.empId);
+          var day=1+Math.floor(re()*26);
+          var row={'Userid':E.empId,'รอบการประเมิน':info.label,'ชื่อ สกุล ผู้ประเมิน':E.name,'รหัสพนักงานผู้ประเมิน':E.empId,'ระดับพนักงานผู้ประเมิน':E.role,
+                   'ชื่อ สกุล ผู้ถูกประเมิน':P.name,'รหัสพนักงานผู้ถูกประเมิน':P.empId,'ระดับพนักงานผู้ถูกประเมิน':P.role,
+                   'Submit timestamp':new Date(Date.UTC(ce,(info.roundNo===1?5:11),day,3+Math.floor(re()*9),Math.floor(re()*60))).toISOString()};
+          cols.forEach(function(cc){
+            var ci=Math.max(0,CATS.indexOf(cc.c.cat));
+            var v=prof.base+prof.cat[ci]+(prof.foc[cc.c.foc]||0)+prof.crit[cc.c.id]+SOV_MOCK_REL_BIAS[x.rel]+evBias+sovGauss(re)*.38;
+            if(k===1)v-=prof.drift[ci]+prof.shift;                  /* the earlier round: change of this category since then */
+            var L=sovMockLetter(Math.max(1,Math.min(5,v)));
+            row[cc.label]=L;
+            var reason='';
+            if(!self&&(L==='L'||L==='I'))reason=sovMockReason(cc.c,L,re);            /* the app makes a reason mandatory for L / I */
+            else if(!self&&re()<(focus?.38:.1))reason=sovMockReason(cc.c,L,re);
+            row['Reason '+cc.label]=reason;
+          });
+          Object.defineProperty(row,'_mock',{value:true,enumerable:false});
+          rows.push(row);
+        });
+      });
+    });
+  }catch(e){console.error('sovMockRows failed',e);rows=[];}
+  _sovMockCache={key:key,rows:rows};
+  return rows;
 }
 function scaleScore(v){return v?(v/5*dbScale):v;}
 function canChooseScale(){
@@ -8828,6 +9048,7 @@ function renderDash(){
     SimDB.refresh(function(){if(curTab==='dash')renderDash();});
   }
   var html='<div style="display:flex;flex-direction:column;gap:14px">';
+  html+=sovMockBannerHTML();
 
   /* --- 1. FILTER --- */
   html+='<div class="card" data-pdf-sec="controls"><div class="db-filter">';
@@ -8934,7 +9155,7 @@ function renderDash(){
 
   /* empty state check */
   sovBeginRender();
-  var noData=sovRelMode()?!sovMyHasData(cmpNewer.id):!hasData(dbFilter);   /* evaluator filter on: no data = no database score for this person under it */
+  var noData=(sovRelMode()||sovMockOn())?!sovMyHasData(cmpNewer.id):!hasData(dbFilter);   /* evaluator filter on: no data = no database score for this person under it */
 
   /* --- 1d. SINGHAWAY SUMMARY CARD ---
      Left (40%): rank among all employees by Singhaway Overall score
@@ -9457,7 +9678,7 @@ function renderDash(){
     html+=sovFilterBarHTML();
     /* With an evaluator filter or a compare round on, scores come from SimDB, so the
        table is still worth showing even when this session has no live data. */
-    if(noData&&!sovRelMode()&&!dbCompareMode){
+    if(noData&&!sovRelMode()&&!dbCompareMode&&!sovMockOn()){
       html+='<div style="padding:1.5rem;text-align:center;color:var(--t2)">'+icon('chartcolumn',18)+' ยังไม่มีข้อมูลการประเมิน</div>';
       sovMaybeToast(sovOrgActive()||!!window._sovQ);
     } else {
@@ -9617,7 +9838,7 @@ function scoreOverviewSection(ctx){
   var relOn=sovRelMode();
   /* per-evaluator records (SimDB + the logged-in user's live scores) are used when an evaluator
      filter OR a compare cycle is on; otherwise the legacy live-session average below, unchanged. */
-  var engine=relOn||cmpOn;
+  var engine=relOn||cmpOn||sovMockOn();   /* demo data lives in SimDB-shaped rows, so it takes the per-evaluator path */
   if(engine)sovEnsureFresh(false); /* passive: at most once a minute */
   var fkeys=Object.keys(FDEF);
   var critsByCat={},critsByFoc={};
@@ -9680,7 +9901,7 @@ function scoreOverviewSection(ctx){
     +'" placeholder="\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e0a\u0e37\u0e48\u0e2d \u0e23\u0e2b\u0e31\u0e2a \u0e41\u0e1c\u0e19\u0e01..."'
     +' style="width:100%;padding:8px 12px 8px 32px;border:1.5px solid var(--b1);border-radius:var(--r);font-size:12px;outline:none" '
     +' oninput="sovSearchInput(this)"></div>'
-    +'<span style="font-size:11px;color:var(--t1)">แสดง <b style="color:var(--t0)">'+filtered.length+'</b> จาก '+scopeTotal+' คน</span>'+sovColBtnHTML()+'</div>';
+    +'<span style="font-size:11px;color:var(--t1)">แสดง <b style="color:var(--t0)">'+filtered.length+'</b> จาก '+scopeTotal+' คน</span>'+sovUnhideBarHTML()+'</div>';
 
   /* a score filter is on but nobody in view has any matching score: say where the rows were lost */
   if(relOn&&filtered.length&&withAny===0){
@@ -9736,12 +9957,12 @@ function scoreOverviewSection(ctx){
   var evalCol=relOn&&!sovSelfOnly; /* "ผู้ประเมิน (คน)" column is meaningless for self-assessment */
   var extraCol=evalCol?1:0;
   var nCols=4+CATS.length+fkeys.length+extraCol;
-  html+='<div style="overflow-x:auto"><table class="sov-tbl'+(sovColsHidden?' sov-hide':'')+'"><thead>';
+  html+='<div style="overflow-x:auto"><table class="sov-tbl'+sovHideClasses()+'"><thead>';
   /* row 1: group headers */
-  html+='<tr><th rowspan="2" style="text-align:left;min-width:180px">'+(unitMode?'หน่วยงาน ('+uLvName+')':'พนักงาน')+(sovColsHidden?'<button type="button" class="sov-hidbadge sov-noprint" onclick="sovToggleCols()">'+icon('eye',12)+' ซ่อนอยู่ 3 คอลัมน์ \u00B7 แสดง</button>':'')+'</th>';
-  html+='<th class="sov-c-rank" rowspan="2" title="อันดับ'+(unitMode?'ตามคะแนนรวม':'ภายในระดับเดียวกัน (เรียงตามคะแนนรวม)')+'">อันดับ</th>';
-  html+='<th class="sov-grp sov-c-sw" colspan="'+(CATS.length+1)+'" style="background:#1D9E75">Singhaway</th>';
-  html+='<th class="sov-grp sov-c-foc" colspan="'+(fkeys.length+1)+'" style="background:#534AB7">FOCUS</th>';
+  html+='<tr><th rowspan="2" style="text-align:left;min-width:180px">'+(unitMode?'หน่วยงาน ('+uLvName+')':'พนักงาน')+'</th>';
+  html+='<th class="sov-c-rank" rowspan="2" title="อันดับ'+(unitMode?'ตามคะแนนรวม':'ภายในระดับเดียวกัน (เรียงตามคะแนนรวม)')+'"><span class="sov-th-lbl">อันดับ</span>'+sovThHideBtn('rank')+'</th>';
+  html+='<th class="sov-grp sov-c-sw" colspan="'+(CATS.length+1)+'" style="background:#1D9E75"><span class="sov-th-lbl">Singhaway</span>'+sovThHideBtn('sw')+'</th>';
+  html+='<th class="sov-grp sov-c-foc" colspan="'+(fkeys.length+1)+'" style="background:#534AB7"><span class="sov-th-lbl">FOCUS</span>'+sovThHideBtn('foc')+'</th>';
   if(evalCol)html+='<th rowspan="2" title="จำนวนผู้ประเมินในกลุ่มที่เลือกที่มีคะแนนให้พนักงานคนนี้">ผู้ประเมิน<small>(คน)</small></th>';
   html+='</tr><tr>';
   /* row 2: columns */
